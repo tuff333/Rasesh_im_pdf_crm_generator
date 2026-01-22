@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice {{ invoice.invoice_number }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Times New Roman', serif; background: #f8f9fa; }
+        .invoice-container { max-width: 210mm; margin: 20px auto; background: white; padding: 20mm; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .invoice-header { border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 20px; }
+        .logo { max-height: 80px; }
+        .invoice-title { font-size: 2rem; font-weight: bold; text-align: right; }
+        .addresses { margin-bottom: 20px; }
+        .line-items { margin: 20px 0; }
+        .line-items table { width: 100%; border-collapse: collapse; }
+        .line-items th { background: #f0f0f0; border: 1px solid #000; padding: 8px; }
+        .line-items td { border: 1px solid #000; padding: 8px; }
+        .totals { width: 300px; margin-left: auto; margin-top: 20px; }
+        .totals table { width: 100%; }
+        .totals td { padding: 5px; }
+        .totals td:last-child { text-align: right; font-weight: bold; }
+        .signature-box { margin-top: 40px; }
+        .signature-image { max-height: 80px; }
+        .no-print { background: #f8f9fa; padding: 15px; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <div class="btn-group mb-3" role="group">
+            <a href="{{ url_for('invoice.download_invoice', id=invoice.id) }}" class="btn btn-primary">
+                <i class="bi bi-download"></i> Download PDF
+            </a>
+            <button type="button" class="btn btn-secondary" onclick="window.print()">
+                <i class="bi bi-printer"></i> Print
+            </button>
+            <a href="{{ url_for('invoice.edit_invoice', id=invoice.id) }}" class="btn btn-warning">
+                <i class="bi bi-pencil"></i> Edit
+            </a>
+            <a href="{{ url_for('invoice.invoice_dashboard') }}" class="btn btn-dark">
+                <i class="bi bi-arrow-left"></i> Back to Dashboard
+            </a>
+        </div>
+    </div>
+
+    <div class="invoice-container">
+        <!-- Header -->
+        <div class="invoice-header">
+            <div class="row">
+                <div class="col-6">
+                    {% if company and company.default_logo_path and company.default_logo_path != 'None' %}
+                    <img src="/static/uploads/logos/{{ company.default_logo_path.split('/')[-1] }}" alt="Logo" class="logo">
+                    {% else %}
+                    <h3>{{ company.company_name if company else 'Your Company' }}</h3>
+                    {% endif %}
+                </div>
+                <div class="col-6">
+                    <div class="invoice-title">INVOICE</div>
+                    <div class="text-end">
+                        <strong>#:</strong> {{ invoice.invoice_number }}<br>
+                        <strong>Date:</strong> {{ invoice.invoice_date.strftime('%Y-%m-%d') }}<br>
+                        <strong>Type:</strong> {{ invoice.invoice_type }}<br>
+                        {% if invoice.po_number %}<strong>P.O. #:</strong> {{ invoice.po_number }}{% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Addresses -->
+        <div class="addresses">
+            <div class="row">
+                <div class="col-6">
+                    <h6><strong>Ship From:</strong></h6>
+                    <strong>{{ invoice.vendor.company_name if invoice.vendor else 'N/A' }}</strong><br>
+                    {% if invoice.vendor %}
+                        {{ invoice.vendor.name }}<br>
+                        {{ invoice.vendor.address|replace('\n', '<br>')|safe }}<br>
+                        Phone: {{ invoice.vendor.phone or 'N/A' }}<br>
+                        Email: {{ invoice.vendor.email or 'N/A' }}
+                    {% endif %}
+                </div>
+                <div class="col-6">
+                    <h6><strong>Ship To:</strong></h6>
+                    <strong>{{ invoice.ship_to_company or 'N/A' }}</strong><br>
+                    {{ invoice.ship_to_name }}<br>
+                    {{ invoice.ship_to_address|replace('\n', '<br>')|safe }}<br>
+                    Phone: {{ invoice.ship_to_phone or 'N/A' }}<br>
+                    Email: {{ invoice.ship_to_email or 'N/A' }}
+                </div>
+            </div>
+        </div>
+
+        <!-- HST/GST & Shipping -->
+        <div class="row mb-3">
+            <div class="col-6">
+                <strong>HST/GST #:</strong> {{ invoice.hst_gst_number or 'N/A' }}<br>
+                <strong>Shipping Method:</strong> {{ invoice.shipping_method or 'N/A' }}<br>
+                <strong>Delivery Date:</strong> {{ invoice.delivery_date.strftime('%Y-%m-%d') if invoice.delivery_date else 'N/A' }}
+            </div>
+        </div>
+
+        <!-- Line Items -->
+        <div class="line-items">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 15%;">Lot #</th>
+                        <th style="width: 45%;">Item</th>
+                        <th style="width: 10%;">Qty</th>
+                        <th style="width: 10%;">Units</th>
+                        <th style="width: 10%;">Price</th>
+                        <th style="width: 10%;">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in invoice.line_items %}
+                    <tr>
+                        <td>{{ item.lot_number or '' }}</td>
+                        <td>{{ item.item_name }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td>{{ item.units }}</td>
+                        <td>${{ "%.2f"|format(item.price) }}</td>
+                        <td>${{ "%.2f"|format(item.quantity * item.price) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Totals -->
+        <div class="totals">
+            <table>
+                <tr>
+                    <td>Subtotal:</td>
+                    <td>${{ "%.2f"|format(subtotal) }}</td>
+                </tr>
+                <tr>
+                    <td>Tax ({{ (invoice.tax_rate * 100)|round(0)|int }}%):</td>
+                    <td>${{ "%.2f"|format(tax_amount) }}</td>
+                </tr>
+                {% if invoice.shipping_cost > 0 %}
+                <tr>
+                    <td>Shipping:</td>
+                    <td>${{ "%.2f"|format(invoice.shipping_cost) }}</td>
+                </tr>
+                {% endif %}
+                <tr style="border-top: 2px solid #000; font-size: 1.2rem;">
+                    <td><strong>Total:</strong></td>
+                    <td><strong>${{ "%.2f"|format(total) }}</strong></td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- Comments -->
+        {% if invoice.comments %}
+        <div class="mt-4">
+            <h6><strong>Comments:</strong></h6>
+            <p>{{ invoice.comments|nl2br }}</p>
+        </div>
+        {% endif %}
+
+        <!-- Terms -->
+        {% if invoice.terms_conditions %}
+        <div class="mt-4">
+            <h6><strong>Terms & Conditions:</strong></h6>
+            <p style="font-size: 0.85rem;">{{ invoice.terms_conditions|nl2br }}</p>
+        </div>
+        {% endif %}
+
+        <!-- Signature -->
+        <div class="signature-box text-end mt-5">
+            {% if invoice.signature %}
+                <img src="/static/uploads/signatures/{{ invoice.signature.image_path.split('/')[-1] }}" 
+                     alt="{{ invoice.signature.name }}" class="signature-image"><br>
+            {% endif %}
+            <strong>{{ invoice.signature.name if invoice.signature else 'Signature' }}</strong><br>
+            <small>{{ invoice.signature.position if invoice.signature else 'Position' }}</small><br>
+            <small>Date: {{ invoice.invoice_date.strftime('%Y-%m-%d') }}</small>
+        </div>
+
+        <!-- Footer -->
+        <div class="mt-5 text-center" style="font-size: 0.8rem; color: #666;">
+            <p>
+                {% if company %}
+                    {{ company.company_name }} | {{ company.address|replace('\n', ' | ')|safe }} | {{ company.phone }}
+                {% else %}
+                    Your Company | Address | Phone
+                {% endif %}
+            </p>
+        </div>
+    </div>
+</body>
+</html>
