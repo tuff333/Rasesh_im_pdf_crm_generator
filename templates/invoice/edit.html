@@ -1,0 +1,292 @@
+{% extends 'base.html' %}
+{% block title %}Edit Invoice {{ invoice.invoice_number }}{% endblock %}
+{% block content %}
+<h1><i class="bi bi-pencil-square"></i> Edit Invoice {{ invoice.invoice_number }}</h1>
+
+<div class="card mt-4">
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('invoice.edit_invoice', id=invoice.id) }}" id="invoiceForm">
+            <!-- Invoice Header -->
+            <div class="row mb-3">
+                <div class="col-md-3">
+                    <label class="form-label">Invoice #</label>
+                    <input type="text" class="form-control" value="{{ invoice.invoice_number }}" disabled>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Invoice Date *</label>
+                    <input type="date" name="invoice_date" class="form-control" value="{{ invoice.invoice_date.strftime('%Y-%m-%d') }}" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Invoice Type</label>
+                    <select name="invoice_type" class="form-select">
+                        <option value="Order" {% if invoice.invoice_type == 'Order' %}selected{% endif %}>Order</option>
+                        <option value="Sample" {% if invoice.invoice_type == 'Sample' %}selected{% endif %}>Sample</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">P.O. Number</label>
+                    <input type="text" name="po_number" class="form-control" value="{{ invoice.po_number or '' }}">
+                </div>
+            </div>
+
+            <!-- Ship From -->
+            <div class="card mb-3">
+                <div class="card-header bg-light">
+                    <h5>Ship From (Vendor)</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">Select Vendor</label>
+                        <select name="vendor_id" class="form-select" id="vendorSelect">
+                            <option value="">-- Select or Enter New Below --</option>
+                            {% for v in vendors %}
+                            <option value="{{ v.id }}" {% if invoice.vendor_id == v.id %}selected{% endif %}
+                                    data-address="{{ v.address }}" data-phone="{{ v.phone }}" 
+                                    data-email="{{ v.email }}" data-hst="{{ v.hst_gst_number }}">
+                                {{ v.company_name }} - {{ v.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label class="form-label">Company Name</label>
+                            <input type="text" name="ship_from_company" class="form-control" id="shipFromCompany" 
+                                   value="{{ invoice.vendor.company_name if invoice.vendor else '' }}" readonly>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Contact Name</label>
+                            <input type="text" name="ship_from_name" class="form-control" id="shipFromName" 
+                                   value="{{ invoice.vendor.name if invoice.vendor else '' }}" readonly>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Address</label>
+                        <textarea name="ship_from_address" class="form-control" rows="3" id="shipFromAddress" readonly>{{ invoice.vendor.address if invoice.vendor else '' }}</textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label class="form-label">Phone</label>
+                            <input type="text" name="ship_from_phone" class="form-control" id="shipFromPhone" 
+                                   value="{{ invoice.vendor.phone if invoice.vendor else '' }}" readonly>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Email</label>
+                            <input type="email" name="ship_from_email" class="form-control" id="shipFromEmail" 
+                                   value="{{ invoice.vendor.email if invoice.vendor else '' }}" readonly>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ship To -->
+            <div class="card mb-3">
+                <div class="card-header bg-light">
+                    <h5>Ship To (Customer)</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label class="form-label">Company Name</label>
+                            <input type="text" name="ship_to_company" class="form-control" value="{{ invoice.ship_to_company or '' }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Contact Name *</label>
+                            <input type="text" name="ship_to_name" class="form-control" value="{{ invoice.ship_to_name or '' }}" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Address</label>
+                        <textarea name="ship_to_address" class="form-control" rows="3" required>{{ invoice.ship_to_address or '' }}</textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label class="form-label">Phone</label>
+                            <input type="text" name="ship_to_phone" class="form-control" value="{{ invoice.ship_to_phone or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Email</label>
+                            <input type="email" name="ship_to_email" class="form-control" value="{{ invoice.ship_to_email or '' }}">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Shipping Details -->
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <label class="form-label">Shipping Method</label>
+                    <input type="text" name="shipping_method" class="form-control" value="{{ invoice.shipping_method or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Shipping Terms</label>
+                    <input type="text" name="shipping_terms" class="form-control" value="{{ invoice.shipping_terms or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Delivery Date</label>
+                    <input type="date" name="delivery_date" class="form-control" 
+                           value="{{ invoice.delivery_date.strftime('%Y-%m-%d') if invoice.delivery_date else '' }}">
+                </div>
+            </div>
+
+            <!-- Tax & HST/GST -->
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <label class="form-label">HST/GST Number</label>
+                    <select name="hst_gst_number_selector" class="form-select mb-2" id="gstSelector">
+                        <option value="">-- Select or Enter Below --</option>
+                        {% for gst in gst_numbers %}
+                        <option value="{{ gst.number }}" {% if invoice.hst_gst_number == gst.number %}selected{% endif %}>{{ gst.number }}</option>
+                        {% endfor %}
+                    </select>
+                    <input type="text" name="hst_gst_number" class="form-control" id="gstNumber" 
+                           value="{{ invoice.hst_gst_number or '' }}" placeholder="Or type manually">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Tax Rate</label>
+                    <input type="number" step="0.01" name="tax_rate" class="form-control" value="{{ invoice.tax_rate or 0.13 }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Shipping Cost</label>
+                    <input type="number" step="0.01" name="shipping_cost" class="form-control" value="{{ invoice.shipping_cost or 0 }}">
+                </div>
+            </div>
+
+            <!-- Line Items -->
+            <div class="card mb-3">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <h5>Line Items</h5>
+                    <button type="button" class="btn btn-sm btn-success" onclick="addLineItem()">
+                        <i class="bi bi-plus"></i> Add Row
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div id="lineItemsContainer">
+                        {% for item in invoice.line_items %}
+                        <div class="row line-item mb-2" data-index="{{ loop.index0 }}">
+                            <div class="col-md-3">
+                                <input type="text" name="lot_number[]" class="form-control form-control-sm" 
+                                       value="{{ item.lot_number or '' }}" placeholder="Lot #">
+                            </div>
+                            <div class="col-md-4">
+                                <input type="text" name="item_name[]" class="form-control form-control-sm" 
+                                       value="{{ item.item_name }}" placeholder="Item Name" required>
+                            </div>
+                            <div class="col-md-2">
+                                <input type="number" step="0.01" name="quantity[]" class="form-control form-control-sm" 
+                                       value="{{ item.quantity }}" placeholder="Qty" required>
+                            </div>
+                            <div class="col-md-1">
+                                <input type="text" name="units[]" class="form-control form-control-sm" 
+                                       value="{{ item.units }}" value="g">
+                            </div>
+                            <div class="col-md-2">
+                                <div class="input-group input-group-sm">
+                                    <input type="number" step="0.01" name="price[]" class="form-control form-control-sm" 
+                                           value="{{ item.price }}" placeholder="Price" required>
+                                    {% if loop.index0 > 0 %}
+                                    <button class="btn btn-outline-danger" type="button" onclick="removeLineItem(this)">X</button>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Template Selection -->
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">Template</label>
+                    <select name="template" class="form-select">
+                        <option value="classic" {% if invoice.template == 'classic' %}selected{% endif %}>Classic Template</option>
+                        <option value="modern" {% if invoice.template == 'modern' %}selected{% endif %}>Modern Template</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Signature</label>
+                    <select name="signature_id" class="form-select">
+                        <option value="">-- No Signature --</option>
+                        {% for sig in signatures %}
+                        <option value="{{ sig.id }}" {% if invoice.signature_id == sig.id %}selected{% endif %}>
+                            {{ sig.name }} - {{ sig.position }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <!-- Comments & Terms -->
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">Comments</label>
+                    <textarea name="comments" class="form-control" rows="3">{{ invoice.comments or '' }}</textarea>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Terms & Conditions</label>
+                    <textarea name="terms_conditions" class="form-control" rows="3">{{ invoice.terms_conditions or '' }}</textarea>
+                </div>
+            </div>
+
+            <!-- Submit Buttons -->
+            <div class="text-center">
+                <button type="submit" class="btn btn-lg btn-success">
+                    <i class="bi bi-save"></i> Update Invoice
+                </button>
+                <a href="{{ url_for('invoice.preview_invoice', id=invoice.id) }}" class="btn btn-lg btn-secondary">
+                    Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// Auto-fill vendor details (same as create.html)
+document.getElementById('vendorSelect').addEventListener('change', function() {
+    var selected = this.options[this.selectedIndex];
+    if (selected.value) {
+        fetch('/invoice/ajax/vendor/' + selected.value)
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('shipFromCompany').value = data.company_name;
+                document.getElementById('shipFromName').value = data.name || '';
+                document.getElementById('shipFromAddress').value = data.address;
+                document.getElementById('shipFromPhone').value = data.phone || '';
+                document.getElementById('shipFromEmail').value = data.email || '';
+            });
+    }
+});
+
+// Add/remove line items (same as create.html)
+function addLineItem() {
+    const container = document.getElementById('lineItemsContainer');
+    const index = container.children.length;
+    const html = `
+        <div class="row line-item mb-2" data-index="${index}">
+            <div class="col-md-3"><input type="text" name="lot_number[]" class="form-control form-control-sm" placeholder="Lot #"></div>
+            <div class="col-md-4"><input type="text" name="item_name[]" class="form-control form-control-sm" placeholder="Item Name" required></div>
+            <div class="col-md-2"><input type="number" step="0.01" name="quantity[]" class="form-control form-control-sm" placeholder="Qty" required></div>
+            <div class="col-md-1"><input type="text" name="units[]" class="form-control form-control-sm" value="g"></div>
+            <div class="col-md-2">
+                <div class="input-group input-group-sm">
+                    <input type="number" step="0.01" name="price[]" class="form-control form-control-sm" placeholder="Price" required>
+                    <button class="btn btn-outline-danger" type="button" onclick="removeLineItem(this)">X</button>
+                </div>
+            </div>
+        </div>
+    `;
+    container.insertAdjacentHTML('beforeend', html);
+}
+
+function removeLineItem(btn) {
+    btn.closest('.line-item').remove();
+}
+
+// Auto-fill GST number
+document.getElementById('gstSelector').addEventListener('change', function() {
+    document.getElementById('gstNumber').value = this.value;
+});
+</script>
+{% endblock %}
