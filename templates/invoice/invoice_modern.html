@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Invoice {{ invoice.invoice_number }} - Modern</title>
+    <style>
+        /* Screen & Print Styles */
+        @page { 
+            size: A4; 
+            margin: 15mm;
+            @bottom-center { content: "Generated on {{ date_generated.strftime('%Y-%m-%d %H:%M:%S') }}"; }
+        }
+        
+        body { 
+            font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; 
+            margin: 0; 
+            color: #333;
+            font-size: 10.5pt;
+        }
+        
+        /* Page break control */
+        .avoid-break { page-break-inside: avoid; }
+        
+        /* Header - matches sample gradient style */
+        .header { 
+            background: linear-gradient(to right, #2c3e50, #3498db); 
+            color: white; 
+            padding: 25px; 
+            margin: -15mm -15mm 25px; 
+        }
+        .logo-container { float: left; }
+        .logo { 
+            max-height: 65px; 
+            filter: brightness(0) invert(1); 
+            object-fit: contain;
+        }
+        .invoice-title { float: right; text-align: right; }
+        .invoice-title h1 { margin: 0; font-size: 32px; font-weight: 300; }
+        .clearfix::after { content: ""; clear: both; display: table; }
+        
+        /* Addresses */
+        .addresses { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr; 
+            gap: 25px; 
+            margin-bottom: 30px; 
+        }
+        .address-box { 
+            background: #f8f9fa; 
+            padding: 20px; 
+            border-radius: 8px; 
+            border: 1px solid #e0e0e0;
+        }
+        .address-header { 
+            font-weight: bold; 
+            color: #2c3e50; 
+            border-bottom: 3px solid #3498db; 
+            padding-bottom: 8px; 
+            margin-bottom: 15px; 
+            font-size: 11pt;
+        }
+        
+        /* Line Items */
+        .line-items { margin: 30px 0; }
+        table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        th { 
+            background: #3498db; 
+            color: white; 
+            padding: 12px; 
+            text-align: left; 
+            font-weight: 600;
+        }
+        td { 
+            padding: 10px; 
+            border-bottom: 1px solid #ddd; 
+        }
+        tr:nth-child(even) { background: #f8f9fa; }
+        tr:hover { background: #e8f4f8; }
+        
+        /* Totals */
+        .totals { 
+            width: 350px; 
+            margin-left: auto; 
+            margin-top: 30px; 
+        }
+        .totals-row { 
+            display: flex; 
+            justify-content: space-between; 
+            padding: 8px 12px; 
+            border-bottom: 1px dashed #ccc;
+        }
+        .totals-row.total { 
+            background: #2c3e50; 
+            color: white; 
+            font-weight: bold; 
+            font-size: 16px; 
+            border: none; 
+            border-radius: 4px;
+            margin-top: 5px;
+        }
+        
+        /* Signature Box (enhanced to match sample) */
+        .signature { margin-top: 60px; text-align: right; }
+        .signature-box { 
+            display: inline-block; 
+            padding: 25px; 
+            border: 2px solid #3498db; 
+            border-radius: 8px; 
+            background: #f8f9fa;
+            min-width: 280px;
+        }
+        .signature-image { 
+            max-height: 80px; 
+            margin-bottom: 10px;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 8px;
+        }
+        
+        /* Comments */
+        .comments { 
+            margin-top: 30px; 
+            padding: 20px;
+            background: #fff3cd;
+            border-left: 5px solid #ffc107;
+            border-radius: 4px;
+        }
+        .comments h6 { color: #856404; margin-bottom: 10px; }
+        
+        /* Footer */
+        .footer { 
+            margin-top: 40px; 
+            text-align: center; 
+            font-size: 10pt; 
+            color: #7f8c8d;
+            border-top: 1px solid #e0e0e0;
+            padding-top: 15px;
+        }
+        
+        /* Print optimization */
+        @media print {
+            body { font-size: 10pt; }
+            .no-print { display: none !important; }
+            .header { margin: 0; }
+        }
+    </style>
+</head>
+<body>
+    <!-- HEADER -->
+    <div class="header clearfix avoid-break">
+        <div class="logo-container">
+            {% if logo_data %}
+                <img src="{{ logo_data }}" alt="Logo" class="logo">
+            {% else %}
+                <h2 style="margin: 0; font-size: 18pt;">{{ company.company_name if company else 'Your Company' }}</h2>
+            {% endif %}
+        </div>
+        <div class="invoice-title">
+            <h1>INVOICE</h1>
+            <div style="font-size: 9pt; line-height: 1.5;">
+                <strong>#:</strong> {{ invoice.invoice_number }}<br>
+                <strong>Date:</strong> {{ invoice.invoice_date.strftime('%Y-%m-%d') }}<br>
+                <strong>Type:</strong> {{ invoice.invoice_type }}
+            </div>
+        </div>
+    </div>
+
+    <!-- ADDRESSES -->
+    <div class="addresses avoid-break">
+        <div class="address-box">
+            <div class="address-header">SHIP FROM:</div>
+            <strong>{{ ship_from_company }}</strong><br>
+            {{ ship_from_name }}<br>
+            {{ ship_from_address|replace('\n', '<br>')|safe }}<br>
+            📞 {{ ship_from_phone }}<br>
+            ✉️ {{ ship_from_email }}
+        </div>
+        <div class="address-box">
+            <div class="address-header">SHIP TO:</div>
+            <strong>{{ invoice.ship_to_company or 'N/A' }}</strong><br>
+            {{ invoice.ship_to_name or 'N/A' }}<br>
+            {{ invoice.ship_to_address|replace('\n', '<br>')|safe }}<br>
+            📞 {{ invoice.ship_to_phone or 'N/A' }}<br>
+            ✉️ {{ invoice.ship_to_email or 'N/A' }}
+        </div>
+    </div>
+
+    <!-- DETAILS -->
+    <div class="avoid-break" style="margin-bottom: 15px; padding: 12px; background: #ecf0f1; border-radius: 6px;">
+        <strong>HST/GST #:</strong> {{ invoice.hst_gst_number or 'N/A' }} &nbsp;|&nbsp;
+        <strong>Shipping:</strong> {{ invoice.shipping_method or 'N/A' }} &nbsp;|&nbsp;
+        <strong>Terms:</strong> {{ invoice.shipping_terms or 'N/A' }} &nbsp;|&nbsp;
+        {% if invoice.delivery_date %}<strong>Delivery:</strong> {{ invoice.delivery_date.strftime('%Y-%m-%d') }}{% endif %}
+    </div>
+
+    <!-- LINE ITEMS -->
+    <div class="line-items avoid-break">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 15%;">Lot #</th>
+                    <th style="width: 40%;">Item</th>
+                    <th style="width: 10%;">Qty</th>
+                    <th style="width: 10%;">Units</th>
+                    <th style="width: 12%;">Price</th>
+                    <th style="width: 13%;">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in invoice.line_items %}
+                <tr>
+                    <td>{{ item.lot_number or '-' }}</td>
+                    <td><strong>{{ item.item_name }}</strong></td>
+                    <td>{{ item.quantity }}</td>
+                    <td>{{ item.units }}</td>
+                    <td>${{ "%.2f"|format(item.price) }}</td>
+                    <td><strong>${{ "%.2f"|format(item.quantity * item.price) }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- TOTALS -->
+    <div class="totals avoid-break">
+        <div class="totals-row">
+            <span>Subtotal:</span>
+            <span>${{ "%.2f"|format(subtotal) }}</span>
+        </div>
+        <div class="totals-row">
+            <span>Tax ({{ (invoice.tax_rate * 100)|round(0)|int }}%):</span>
+            <span>${{ "%.2f"|format(tax_amount) }}</span>
+        </div>
+        {% if invoice.shipping_cost > 0 %}
+        <div class="totals-row">
+            <span>Shipping:</span>
+            <span>${{ "%.2f"|format(invoice.shipping_cost) }}</span>
+        </div>
+        {% endif %}
+        <div class="totals-row total">
+            <span>GRAND TOTAL:</span>
+            <span>${{ "%.2f"|format(total) }}</span>
+        </div>
+    </div>
+
+    <!-- COMMENTS -->
+    {% if invoice.comments %}
+    <div class="comments avoid-break">
+        <h6><strong>Comments:</strong></h6>
+        <p>{{ invoice.comments|replace('\n', '<br>')|safe }}</p>
+    </div>
+    {% endif %}
+
+    <!-- SIGNATURE -->
+    {% if signature_data %}
+    <div class="signature avoid-break">
+        <div class="signature-box">
+            <img src="{{ signature_data }}" alt="Signature" class="signature-image"><br>
+            <strong>{{ invoice.signature.name }}</strong><br>
+            <em>{{ invoice.signature.position }}</em><br>
+            <small>Date: {{ invoice.invoice_date.strftime('%B %d, %Y') }}</small>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- FOOTER -->
+    <div class="footer avoid-break">
+        {% if company %}
+            <strong>{{ company.company_name }}</strong> | 
+            {{ company.address|replace('\n', ' | ')|safe }} | 
+            📞 {{ company.phone }} | 
+            ✉️ {{ company.email }}
+        {% endif %}
+        <br><em>Generated on {{ date_generated.strftime('%Y-%m-%d %H:%M:%S') }}</em>
+    </div>
+</body>
+</html>
