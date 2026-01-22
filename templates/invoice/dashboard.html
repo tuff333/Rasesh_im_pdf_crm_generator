@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+{% block title %}Invoice Dashboard{% endblock %}
+{% block content %}
+<h1><i class="bi bi-file-text"></i> Invoice Registry</h1>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <h5>Monthly Count</h5>
+                <h2>{{ monthly_count }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <h5>Total Invoices</h5>
+                <h2>{{ total_count }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 text-end">
+        <a href="{{ url_for('invoice.create_invoice') }}" class="btn btn-lg btn-dark">
+            <i class="bi bi-plus-circle"></i> Create New Invoice
+        </a>
+        <a href="{{ url_for('invoice.export_excel') }}" class="btn btn-lg btn-secondary">
+            <i class="bi bi-file-earmark-excel"></i> Export to Excel
+        </a>
+    </div>
+</div>
+
+<!-- Search & Filter -->
+<div class="card mb-3">
+    <div class="card-header">
+        <div class="row">
+            <div class="col-md-6">
+                <input type="text" id="searchBox" class="form-control" placeholder="Search invoices (number, vendor, type)...">
+            </div>
+            <div class="col-md-6 text-end">
+                <div class="btn-group" role="group">
+                    <a href="{{ url_for('invoice.manage_vendors') }}" class="btn btn-outline-primary">Manage Vendors</a>
+                    <a href="{{ url_for('invoice.manage_signatures') }}" class="btn btn-outline-primary">Manage Signatures</a>
+                    <a href="{{ url_for('invoice.manage_gst_hst') }}" class="btn btn-outline-primary">Manage GST/HST</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Invoices Table -->
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle" id="invoiceTable">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Invoice #</th>
+                        <th>Date</th>
+                        <th>Type</th>
+                        <th>Vendor</th>
+                        <th>Ship To</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inv in invoices.items %}
+                    {% set subtotal = inv.line_items|sum(attribute='total') %}
+                    {% set tax = subtotal * inv.tax_rate %}
+                    {% set total = subtotal + tax + inv.shipping_cost %}
+                    <tr>
+                        <td><strong>{{ inv.invoice_number }}</strong></td>
+                        <td>{{ inv.invoice_date.strftime('%Y-%m-%d') }}</td>
+                        <td><span class="badge bg-{% if inv.invoice_type == 'Order' %}primary{% else %}secondary{% endif %}">{{ inv.invoice_type }}</span></td>
+                        <td>{{ inv.vendor.company_name if inv.vendor else 'N/A' }}</td>
+                        <td>{{ inv.ship_to_company or inv.ship_to_name or 'N/A' }}</td>
+                        <td>${{ "%.2f"|format(total) }}</td>
+                        <td><span class="badge bg-success">Active</span></td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm" role="group">
+                                <a href="{{ url_for('invoice.preview_invoice', id=inv.id) }}" class="btn btn-outline-primary" title="Preview">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{{ url_for('invoice.download_invoice', id=inv.id) }}" class="btn btn-outline-secondary" title="Download PDF">
+                                    <i class="bi bi-file-earmark-pdf"></i>
+                                </a>
+                                <a href="{{ url_for('invoice.edit_invoice', id=inv.id) }}" class="btn btn-outline-warning" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <button type="button" class="btn btn-outline-danger" title="Delete" 
+                                        onclick="confirmDelete('{{ inv.id }}', '{{ inv.invoice_number }}')">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Pagination -->
+        {% if invoices.pages > 1 %}
+        <nav aria-label="Invoice pagination" class="mt-3">
+            <ul class="pagination justify-content-center">
+                {% for page_num in invoices.iter_pages() %}
+                    {% if page_num %}
+                        <li class="page-item {% if page_num == invoices.page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('invoice.invoice_dashboard', page=page_num, search=request.args.get('search', '')) }}">{{ page_num }}</a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled"><span class="page-link">...</span></li>
+                    {% endif %}
+                {% endfor %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="POST" id="deleteForm">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Confirm Delete</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Are you sure you want to delete <strong id="deleteInvoiceNumber"></strong>?</p>
+                    <p class="text-danger">This action cannot be undone.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Delete Invoice</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+#searchBox {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%236c757d' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 10px center;
+    padding-left: 35px;
+}
+</style>
+
+<script>
+// Search functionality
+document.getElementById('searchBox').addEventListener('keyup', function() {
+    const search = this.value.toLowerCase();
+    const rows = document.querySelectorAll('#invoiceTable tbody tr');
+    rows.forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(search) ? '' : 'none';
+    });
+});
+
+// Confirm delete
+function confirmDelete(id, invoiceNumber) {
+    document.getElementById('deleteInvoiceNumber').textContent = invoiceNumber;
+    document.getElementById('deleteForm').action = `/invoice/delete/${id}`;
+    new bootstrap.Modal(document.getElementById('deleteModal')).show();
+}
+</script>
+{% endblock %}
