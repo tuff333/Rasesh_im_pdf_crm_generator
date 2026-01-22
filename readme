@@ -1,0 +1,3 @@
+Delete the old database:
+cd C:\projects\Rasesh_im_pdf_crm_generator
+Remove-Item instance\suite.db
