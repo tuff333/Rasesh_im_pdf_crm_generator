@@ -1,0 +1,178 @@
+import sqlite3
+import os
+from flask import current_app
+
+
+def get_conn():
+    """Return a SQLite connection using the app's configured DB path."""
+    db_path = current_app.config["DATABASE"]
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    """Create all required tables if they do not exist."""
+    with get_conn() as conn:
+        c = conn.cursor()
+
+        # -------------------------
+        # INVOICES
+        # -------------------------
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS invoices (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                num TEXT,
+                date TEXT,
+                vendor_id INTEGER,
+                invoice_type TEXT,
+                comments TEXT,
+                terms_conditions TEXT,
+                sig_id INTEGER,
+                ship_cost REAL,
+                tax_rate REAL,
+                tax REAL,
+                subtotal REAL,
+                total REAL,
+                pdf TEXT,
+                FOREIGN KEY(vendor_id) REFERENCES vendors(id)
+            )
+        """)
+
+        # -------------------------
+        # INVOICE ITEMS
+        # -------------------------
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS invoice_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                invoice_id INTEGER,
+                lot_number TEXT,
+                item TEXT,
+                qty REAL,
+                units TEXT,
+                unit_price REAL,
+                line_total REAL,
+                FOREIGN KEY(invoice_id) REFERENCES invoices(id)
+            )
+        """)
+
+        # -------------------------
+        # MANIFESTS
+        # -------------------------
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS manifests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                num TEXT,
+                date TEXT,
+                carrier TEXT,
+                delivery TEXT,
+                ship_from TEXT,
+                ship_to TEXT,
+                contact_name TEXT,
+                ship_method TEXT,
+                sig_id INTEGER,
+                total_weight REAL,
+                pdf TEXT
+            )
+        """)
+
+        # -------------------------
+        # MANIFEST ITEMS
+        # -------------------------
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS manifest_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                manifest_id INTEGER,
+                item TEXT,
+                lot TEXT,
+                weight REAL,
+                FOREIGN KEY(manifest_id) REFERENCES manifests(id)
+            )
+        """)
+
+        # -------------------------
+        # CONTACTS
+        # -------------------------
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS contacts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT,
+                phone TEXT,
+                email TEXT,
+                address TEXT
+            )
+        """)
+
+        # -------------------------
+        # VENDORS
+        # -------------------------
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS vendors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT,
+                gst_number TEXT,
+                address TEXT,
+                phone TEXT,
+                email TEXT
+            )
+        """)
+
+        # -------------------------
+        # GST NUMBERS (UPDATED)
+        # -------------------------
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS gst (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                gst_number TEXT,
+                description TEXT,
+                is_default INTEGER DEFAULT 0
+            )
+        """)
+
+        # -------------------------
+        # ITEMS
+        # -------------------------
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                default_units TEXT,
+                default_price REAL
+            )
+        """)
+
+        # -------------------------
+        # INVOICE SEQUENCES
+        # -------------------------
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS invoice_sequences (
+                prefix TEXT PRIMARY KEY,
+                last_number INTEGER
+            )
+        """)
+
+        # -------------------------
+        # SIGNATURES
+        # -------------------------
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS signatures (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                position TEXT,
+                filename TEXT NOT NULL,
+                is_default INTEGER DEFAULT 0
+            )
+        """)
+
+        # -------------------------
+        # REDACTION LOGS
+        # -------------------------
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS redactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                filename TEXT,
+                timestamp TEXT
+            )
+        """)
+
+        conn.commit()

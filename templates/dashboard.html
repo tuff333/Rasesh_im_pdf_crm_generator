@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="card shadow">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">Dashboard Overview</h5>
+  </div>
+
+  <div class="card-body">
+
+    <!-- SUMMARY CARDS -->
+    <div class="row g-3 mb-4">
+
+      <div class="col-md-3">
+        <div class="card border-primary shadow-sm">
+          <div class="card-body text-center">
+            <div class="text-muted">Total Vendors</div>
+            <div class="fs-4 fw-bold">{{ total_vendors }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-3">
+        <div class="card border-info shadow-sm">
+          <div class="card-body text-center">
+            <div class="text-muted">Total Contacts</div>
+            <div class="fs-4 fw-bold">{{ total_contacts }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-3">
+        <div class="card border-success shadow-sm">
+          <div class="card-body text-center">
+            <div class="text-muted">Total Invoices</div>
+            <div class="fs-4 fw-bold">{{ total_invoices }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-3">
+        <div class="card border-warning shadow-sm">
+          <div class="card-body text-center">
+            <div class="text-muted">Total Manifests</div>
+            <div class="fs-4 fw-bold">{{ total_manifests }}</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- REVENUE CARDS -->
+    <div class="row g-3 mb-4">
+
+      <div class="col-md-6">
+        <div class="card border-dark shadow-sm">
+          <div class="card-body text-center">
+            <div class="text-muted">Total Revenue</div>
+            <div class="fs-3 fw-bold">${{ "%.2f"|format(total_revenue) }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="card border-secondary shadow-sm">
+          <div class="card-body text-center">
+            <div class="text-muted">Revenue (Last 30 Days)</div>
+            <div class="fs-3 fw-bold">${{ "%.2f"|format(monthly_revenue) }}</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <hr>
+
+    <!-- QUICK ACTIONS -->
+    <h6 class="mb-3">Quick Actions</h6>
+    <div class="d-flex flex-wrap gap-2 mb-4">
+      <a href="{{ url_for('invoice.invoice_create') }}" class="btn btn-primary">
+        + Create Invoice
+      </a>
+      <a href="{{ url_for('vendor.vendor_add') }}" class="btn btn-outline-primary">
+        + Add Vendor
+      </a>
+      <a href="{{ url_for('manifest.manifest_create') }}" class="btn btn-outline-secondary">
+        + Create Manifest
+      </a>
+      <a href="{{ url_for('invoice_routes.invoice_list') }}" class="btn btn-outline-dark">
+        View All Invoices
+      </a>
+    </div>
+
+    <!-- RECENT INVOICES -->
+    <h6>Recent Invoices</h6>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle">
+        <thead class="table-light">
+          <tr>
+            <th>Invoice #</th>
+            <th>Date</th>
+            <th>Vendor</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv in recent_invoices %}
+          <tr>
+            <td>{{ inv.num }}</td>
+            <td>{{ inv.date }}</td>
+            <td>{{ inv.vendor }}</td>
+            <td>${{ "%.2f"|format(inv.total) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+{% endblock %}
